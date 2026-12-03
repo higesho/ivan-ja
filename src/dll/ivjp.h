@@ -32,3 +32,6 @@ void dbg_init(void);
 
 /* testio.c（試験版だけ） */
 void testio_init(void);
+
+/* pad.c: XInput のパッドをキー入力に */
+void pad_init(void);

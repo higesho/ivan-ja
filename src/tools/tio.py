@@ -43,6 +43,29 @@ def key(name, mod=0):
             evs.append({'type': 3, 'text': ch.encode(), 'delay': 5})
         evs.append({'type': 2, 'key': ord(ch.lower()), 'mod': mod, 'delay': 50})
         push(evs)
+# 試験版のパッド（共有メモリ "IVJP_PAD"）: pad NAMES[@ms]  例 pad a / pad lt+a / pad lx=-32000 / pad up@600
+PADB = {'up': 0x1, 'down': 0x2, 'left': 0x4, 'right': 0x8, 'start': 0x10, 'back': 0x20, 'l3': 0x40, 'r3': 0x80,
+        'lb': 0x100, 'rb': 0x200, 'a': 0x1000, 'b': 0x2000, 'x': 0x4000, 'y': 0x8000}
+def pad(spec):
+    ms = 150
+    if '@' in spec:
+        spec, ms = spec.rsplit('@', 1); ms = int(ms)
+    btn = 0; lt = rt = 0; ax = {'lx': 0, 'ly': 0, 'rx': 0, 'ry': 0}
+    for part in spec.split('+'):
+        if part in PADB: btn |= PADB[part]
+        elif part == 'lt': lt = 255
+        elif part == 'rt': rt = 255
+        elif part[:2] in ax: ax[part[:2]] = int(part.split('=')[1])
+        else: raise SystemExit('pad? ' + part)
+    h = k32.OpenFileMappingA(0xF001F, False, b'IVJP_PAD')
+    if not h: raise SystemExit('no pad shm')
+    m = (ctypes.c_char * 16).from_address(k32.MapViewOfFile(h, 0xF001F, 0, 0, 16))
+    def put(b, l, r, a):
+        struct.pack_into('<IHBBhhhh', m, 0, 0, b, l, r, a['lx'], a['ly'], a['rx'], a['ry'])
+    # 修飾（lt/rt）を先に押してからボタン
+    if lt or rt: put(0, lt, rt, {'lx': 0, 'ly': 0, 'rx': 0, 'ry': 0}); time.sleep(0.05)
+    put(btn, lt, rt, ax); time.sleep(ms / 1000)
+    put(0, 0, 0, {'lx': 0, 'ly': 0, 'rx': 0, 'ry': 0}); time.sleep(0.15)
 def shot(path):
     m = shm()
     p = os.path.abspath(path)
@@ -88,3 +111,4 @@ if __name__ == '__main__':
         elif c == 'text':
             for ch in a.pop(0): key(ch)
         elif c == 'wait': time.sleep(float(a.pop(0)))
+        elif c == 'pad': pad(a.pop(0))

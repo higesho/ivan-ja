@@ -611,6 +611,7 @@ static void install(void)
 #ifdef IVJP_TEST
     testio_init();
 #endif
+    pad_init();     /* testio の後（試験版ではその差し替えの上にかぶせる） */
     MH_EnableHook(MH_ALL_HOOKS);
     dbg("installed");
 }
