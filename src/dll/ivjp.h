@@ -27,6 +27,7 @@ const char *tr_text(const char *s);                 /* 文を訳す（訳せな�
 const char *tr_fmt(const char *fmt);                 /* 書式の訳（{0}.. の型）。なければ NULL */
 const char *tr_arg(const char *s);                   /* 書式の穴に入る文字列（名前など）を訳す */
 int is_jp_text(const char *s);
+const char *tr_entry_hint(const char *s);         /* 一覧の項目: 名前に英語名を添えた訳（添えないときは NULL） */
 extern char g_tmpdir[MAX_PATH];
 void dbg_init(void);
 

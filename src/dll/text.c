@@ -147,6 +147,21 @@ static int has_english(const char *s)
     }
     return 0;
 }
+/* 全角の（…）の中を除いて英語があるか（一覧で名前に添えた英語名は訳さない） */
+static int has_english_out(const char *s)
+{
+    int run = 0, in = 0;
+    for (; *s; s++) {
+        const unsigned char *u = (const unsigned char *)s;
+        if (u[0] == 0xa1 && u[1] == 0xca) { in++; s++; run = 0; continue; }
+        if (u[0] == 0xa1 && u[1] == 0xcb) { if (in) in--; s++; run = 0; continue; }
+        if (u[0] >= 0xa1 && u[1]) { s++; run = 0; continue; }
+        if (in) continue;
+        if (is_alpha(u[0])) { if (++run >= 2) return 1; }
+        else run = 0;
+    }
+    return 0;
+}
 
 static char *tr_core(const char *s, size_t n, int depth, int words);
 char *np_translate(const char *s, size_t n, int depth);
@@ -260,6 +275,15 @@ static char *subst_names(const char *s, size_t n, int words)
     size_t i = 0;
     int changed = 0;
     while (i < n) {
+        /* 全角の（…）の中（一覧で添えた英語名）はそのまま */
+        if (i + 1 < n && (uint8_t)s[i] == 0xa1 && (uint8_t)s[i + 1] == 0xca) {
+            size_t j = i + 2;
+            while (j + 1 < n && !((uint8_t)s[j] == 0xa1 && (uint8_t)s[j + 1] == 0xcb)) j += ((uint8_t)s[j] >= 0xa1) ? 2 : 1;
+            j = j + 1 < n ? j + 2 : n;
+            sb_put(&b, s + i, j - i); i = j;
+            continue;
+        }
+        if ((uint8_t)s[i] >= 0xa1 && i + 1 < n) { sb_put(&b, s + i, 2); i += 2; continue; }
         if (is_word((unsigned char)s[i]) && (i == 0 || !is_word((unsigned char)s[i - 1]))) {
             size_t ends[6]; int ne = 0, w;
             size_t j = i;
@@ -766,7 +790,7 @@ static const char *tr_cached(int kind, const char *s)
 {
     cent_t *e; int found; const char *r;
     if (!D || !*s) return s;
-    if (is_jp_text(s) && !has_english(s)) return s;
+    if (is_jp_text(s) && !has_english_out(s)) return s;
     EnterCriticalSection(&g_tcs);
     e = cache_slot(kind, s, &found);
     if (!found) {
@@ -804,4 +828,83 @@ void tr_stash(const char *eng, const char *jp)
         dict_put(&g_stash, _strdup(eng), _strdup(jp));
     }
     LeaveCriticalSection(&g_tcs);
+}
+
+/* ---- 一覧の項目に英語名を添える ----
+ * 願い・変身・材質など、ゲームが英語の名前の入力を求めるので、一覧に出る品物・怪物の名前には
+ * 「鋼の長剣（steel long sword）」のように英語名を添える。冠詞と個数は外す。
+ * 一覧（felist）は項目の文字列を写さずに指すことがあるので、作った文字列は捨てずに持っておく */
+static dict_t g_hint;
+static int core_ok(const char *c, size_t n)
+{
+    size_t i; int letters = 0;
+    if (n < 3 || n > 60) return 0;
+    for (i = 0; i < n; i++) {
+        unsigned char ch = (unsigned char)c[i];
+        if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z')) letters++;
+        else if (!((ch >= '0' && ch <= '9') || ch == ' ' || ch == '\'' || ch == '-' || ch == '.')) return 0;
+        if (ch == ' ' && i + 1 < n && c[i + 1] == ' ') return 0;
+    }
+    return letters >= 3;
+}
+const char *tr_entry_hint(const char *s)
+{
+    size_t n, ps = 0, ne, cs, ce, i;
+    const char *colon, *r = NULL;
+    char *core, *left;
+    const char *jc;
+    if (!D || !s || !*s || is_jp_text(s)) return NULL;
+    EnterCriticalSection(&g_tcs);
+    r = dict_get(&g_hint, s);
+    LeaveCriticalSection(&g_tcs);
+    if (r) return *r ? r : NULL;
+    n = strlen(s);
+    colon = strstr(s, ": ");
+    if (colon) { ps = (size_t)(colon - s) + 2; while (ps < n && s[ps] == ' ') ps++; }
+    ne = n;
+    for (i = ps; i + 1 < n; i++) if (s[i] == ' ' && (s[i + 1] == '[' || s[i + 1] == '(')) { ne = i; break; }
+    cs = ps;
+    if (!strncmp(s + cs, "a ", 2)) cs += 2;
+    else if (!strncmp(s + cs, "an ", 3)) cs += 3;
+    else if (!strncmp(s + cs, "the ", 4)) cs += 4;
+    else if (s[cs] >= '0' && s[cs] <= '9') { while (cs < ne && s[cs] >= '0' && s[cs] <= '9') cs++; if (cs < ne && s[cs] == ' ') cs++; else cs = ps; }
+    ce = ne;
+    while (ce > cs && s[ce - 1] == ' ') ce--;
+    /* 後ろの強化値 " +1" " -2" は外す */
+    {
+        size_t k = ce;
+        while (k > cs && s[k - 1] >= '0' && s[k - 1] <= '9') k--;
+        if (k < ce && k >= cs + 2 && (s[k - 1] == '+' || s[k - 1] == '-') && s[k - 2] == ' ') ce = k - 2;
+    }
+    /* 画面の文言（disp の表にあるもの）は名前ではない */
+    if (dict_getn(&g_disp, s + cs, ce - cs)) ce = cs;
+    if (core_ok(s + cs, ce - cs)) {
+        core = dupn(s + cs, ce - cs);
+        jc = tr_arg(core);
+        if (jc != core && strcmp(jc, core) && !has_english(jc)) {
+            /* 名前の部分（ラベル・個数込み）の訳 + （英語名） + 後ろ（" [287g, …]" や " (11)"）の訳 */
+            sb_t b = {0};
+            size_t jn;
+            char *fullc, *jlc;
+            fullc = _strdup(tr_text(s));
+            left = dupn(s, ne);
+            jlc = _strdup(tr_text(left));
+            jn = strlen(jlc);
+            if (strcmp(jlc, left) && !has_english(jlc)) {
+                sb_puts(&b, jlc);
+                sb_puts(&b, "\xa1\xca"); sb_puts(&b, core); sb_puts(&b, "\xa1\xcb");
+                if (ne < n) {
+                    if (!strncmp(fullc, jlc, jn)) sb_puts(&b, fullc + jn);
+                    else sb_puts(&b, tr_text(s + ne));
+                }
+            }
+            r = b.p;
+            free(left); free(fullc); free(jlc);
+        }
+        free(core);
+    }
+    EnterCriticalSection(&g_tcs);
+    dict_put(&g_hint, _strdup(s), r ? r : "");
+    LeaveCriticalSection(&g_tcs);
+    return r;
 }

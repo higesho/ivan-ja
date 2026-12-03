@@ -573,6 +573,28 @@ static int hk_consume(int ev, festring_t *fs)
     return g_consume_orig(ev, fs);
 }
 
+/* ---- 一覧の項目（felist::AddEntry）: 品物・怪物の名前に英語名を添える（text.c の tr_entry_hint） ---- */
+typedef void (*AddEntry_t)(void *self, const festring_t *str, int color, uint32_t marg, uint32_t key, int sel);
+static AddEntry_t g_addentry_orig;
+static void hk_addentry(void *self, const festring_t *str, int color, uint32_t marg, uint32_t key, int sel)
+{
+    if (key != 0xffff && str && str->Size && str->Size < 512) {   /* 絵の付く項目（品物・怪物）だけ */
+        char tmp[512];
+        const char *h;
+        memcpy(tmp, str->Data, str->Size); tmp[str->Size] = 0;
+        h = tr_entry_hint(tmp);
+        dbg("ENTRY	%u	%s	%s", key, tmp, h ? h : "-");
+        if (h) {
+            /* 持ち主のない festring（中身は捨てない h）。一覧はこれを指すか写すかする */
+            festring_t f;
+            f.Data = (char *)h; f.Size = (uint32_t)strlen(h); f.Flags = 0;
+            g_addentry_orig(self, &f, color, marg, key, sel);
+            return;
+        }
+    }
+    g_addentry_orig(self, str, color, marg, key, sel);
+}
+
 static void install(void)
 {
     DWORD len;
@@ -608,6 +630,7 @@ static void install(void)
     hook("_ZN9msgsystem10AddMessageEPKcz", (void *)hk_addmsg, (void **)&g_addmsg_orig);
     hook("_ZN8iosystem10TextScreenERK8festring2v2ibbPFvP6bitmapbE", (void *)hk_textscreen, (void **)&g_ts_orig);
     hook("_ZN11specialkeys12ConsumeEventENS_7SKEventER8festring", (void *)hk_consume, (void **)&g_consume_orig);
+    hook("_ZN6felist8AddEntryERK8festringijjb", (void *)hk_addentry, (void **)&g_addentry_orig);
 #ifdef IVJP_TEST
     testio_init();
 #endif
