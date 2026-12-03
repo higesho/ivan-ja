@@ -28,8 +28,8 @@ typedef void (*Printf_t)(void *self, void *bmp, uint64_t pos, uint32_t color, co
 typedef void (*Split3_t)(festring_t *src, festring_t *res, uint32_t len);
 typedef int (*SplitV_t)(const festring_t *src, void *vec, uint32_t len, uint32_t marg);
 typedef void (*AddMessage_t)(const char *fmt, ...);
-typedef festring_t *(*Append_t)(festring_t *s, const char *p, uint32_t n);
-typedef void (*Erase_t)(festring_t *s, uint32_t pos, uint32_t n);
+typedef festring_t *(THISCALL *Append_t)(festring_t *s, THIS_EDX const char *p, uint32_t n);
+typedef void (THISCALL *Erase_t)(festring_t *s, THIS_EDX uint32_t pos, uint32_t n);
 static Append_t g_Append;
 static Erase_t g_Erase;
 
@@ -41,11 +41,11 @@ static int euc_pair(const unsigned char *p)
     return p[0] >= 0xa1 && p[0] <= 0xfe && p[1] >= 0xa1 && p[1] <= 0xfe;
 }
 
-/* bitmap: Size(v2) @0, Image(packcol16**) @16 */
+/* bitmap: Size(v2) @0, Image(packcol16**) は bitmap_head_t（ivjp.h） */
 static void put_glyph(void *bmp, int x, int y, const uint8_t *g, uint16_t col)
 {
-    int sx = ((int *)bmp)[0], sy = ((int *)bmp)[1];
-    uint16_t **img = *(uint16_t ***)((uint8_t *)bmp + 16);
+    int sx = ((bitmap_head_t *)bmp)->SizeX, sy = ((bitmap_head_t *)bmp)->SizeY;
+    uint16_t **img = ((bitmap_head_t *)bmp)->Image;
     int r, c;
     if (!img) return;
     for (r = 0; r < 8; r++) {
@@ -148,9 +148,9 @@ static int split_args(const char *fmt, va_list ap, char args[][256], const char 
             break;
         }
         case 'd': case 'i': case 'u': case 'x': case 'X': case 'o': case 'c': {
-            long long v = va_arg(ap, long long);
-            if (f.len >= 2) _snprintf(args[na], 255, f.spec, v);
-            else _snprintf(args[na], 255, f.spec, (int)v);
+            /* x86 では int は 4 バイト、long long は 8 バイトの枠（x64 はどちらも 8 バイト） */
+            if (f.len >= 2) { long long v = va_arg(ap, long long); _snprintf(args[na], 255, f.spec, v); }
+            else { int v = va_arg(ap, int); _snprintf(args[na], 255, f.spec, v); }
             break;
         }
         case 'f': case 'F': case 'g': case 'G': case 'e': case 'E': {
@@ -259,14 +259,28 @@ static int drawn_width(const char *s)
     return w;
 }
 
+/* iosystem::StringQuestion（英字を打つ欄）の入力中の文字列。これを描くときは訳さない */
+static festring_t *volatile g_sq_input;
+
 static void pf_common(int k, void *ret, void *self, void *bmp, uint64_t pos, uint32_t color, const char *fmt, va_list ap)
 {
     char out[2048], eng[1024];
     uint16_t col = (uint16_t)(g_pf_color[k] >= 0 ? g_pf_color[k] : color);
     int x = (int)(uint32_t)pos;
+    if (g_sq_input && fmt[0] == '%' && fmt[1] == 's' && !fmt[2]) {
+        va_list a2;
+        const char *s0;
+        va_copy(a2, ap);
+        s0 = va_arg(a2, const char *);
+        va_end(a2);
+        if (s0 && s0 == g_sq_input->Data) {   /* 打っている英字（「3 bananas」を「バナナ3個」にしない） */
+            draw_mixed(g_pf_orig[k], self, bmp, x, (int)(pos >> 32), col, s0, g_pf_shaded[k]);
+            return;
+        }
+    }
     format_jp(fmt, ap, out, sizeof out, eng, sizeof eng);
     if ((uint8_t *)ret >= g_menu_lo && (uint8_t *)ret < g_menu_hi && strcmp(out, eng)) {
-        int ew = (int)strlen(eng) * 8, dw = drawn_width(out), sx = ((int *)bmp)[0];
+        int ew = (int)strlen(eng) * 8, dw = drawn_width(out), sx = ((bitmap_head_t *)bmp)->SizeX;
         if (x + ew == sx - 2) x += ew - dw;          /* 右揃え */
         else if (x > 3) x += (ew - dw) / 2;          /* 中央揃え */
     }
@@ -370,12 +384,12 @@ static void hk_split3(festring_t *src, festring_t *res, uint32_t len)
     if (!src->Size || !has_high(src->Data, src->Size)) { g_split3_orig(src, res, len); return; }
     pos = jp_break(src->Data, src->Size, len, &skip);
     if (pos >= src->Size) {
-        g_Append(res, src->Data, src->Size);
-        g_Erase(src, 0, src->Size);
+        g_Append(res, EDX_ARG src->Data, src->Size);
+        g_Erase(src, EDX_ARG 0, src->Size);
         return;
     }
-    g_Append(res, src->Data, pos);
-    g_Erase(src, 0, pos + (skip ? 1 : 0));
+    g_Append(res, EDX_ARG src->Data, pos);
+    g_Erase(src, EDX_ARG 0, pos + (skip ? 1 : 0));
 }
 
 static int hk_splitv(const festring_t *src, void *vec, uint32_t len, uint32_t marg)
@@ -503,6 +517,19 @@ static void hk_addmsg(const char *fmt, ...)
     g_addmsg_orig("%s", eng);
 }
 
+/* ---- 英字を打つ欄（iosystem::StringQuestion）: 入力の festring を控える ---- */
+typedef int (*SQ_t)(festring_t *in, const festring_t *topic, uint64_t pos, int color, uint32_t mn, uint32_t mx, int fade, int allowexit, void *handler);
+static SQ_t g_sq_orig;
+static int hk_sq(festring_t *in, const festring_t *topic, uint64_t pos, int color, uint32_t mn, uint32_t mx, int fade, int allowexit, void *handler)
+{
+    festring_t *prev = g_sq_input;
+    int r;
+    g_sq_input = in;
+    r = g_sq_orig(in, topic, pos, color, mn, mx, fade, allowexit, handler);
+    g_sq_input = prev;
+    return r;
+}
+
 /* ---- 組み込み ---- */
 static int hook(const char *name, void *fn, void **orig)
 {
@@ -567,16 +594,16 @@ static int hk_consume(int ev, festring_t *fs)
             out[o++] = '\n';
             i = e + 1;
         }
-        if (changed) { g_Erase(fs, 0, fs->Size); g_Append(fs, out, (uint32_t)o); }
+        if (changed) { g_Erase(fs, EDX_ARG 0, fs->Size); g_Append(fs, EDX_ARG out, (uint32_t)o); }
         free(src); free(out);
     }
     return g_consume_orig(ev, fs);
 }
 
 /* ---- 一覧の項目（felist::AddEntry）: 品物・怪物の名前に英語名を添える（text.c の tr_entry_hint） ---- */
-typedef void (*AddEntry_t)(void *self, const festring_t *str, int color, uint32_t marg, uint32_t key, int sel);
+typedef void (THISCALL *AddEntry_t)(void *self, THIS_EDX const festring_t *str, int color, uint32_t marg, uint32_t key, int sel);
 static AddEntry_t g_addentry_orig;
-static void hk_addentry(void *self, const festring_t *str, int color, uint32_t marg, uint32_t key, int sel)
+static void THISCALL hk_addentry(void *self, THIS_EDX const festring_t *str, int color, uint32_t marg, uint32_t key, int sel)
 {
     if (key != 0xffff && str && str->Size && str->Size < 512) {   /* 絵の付く項目（品物・怪物）だけ */
         char tmp[512];
@@ -588,11 +615,11 @@ static void hk_addentry(void *self, const festring_t *str, int color, uint32_t m
             /* 持ち主のない festring（中身は捨てない h）。一覧はこれを指すか写すかする */
             festring_t f;
             f.Data = (char *)h; f.Size = (uint32_t)strlen(h); f.Flags = 0;
-            g_addentry_orig(self, &f, color, marg, key, sel);
+            g_addentry_orig(self, EDX_ARG &f, color, marg, key, sel);
             return;
         }
     }
-    g_addentry_orig(self, str, color, marg, key, sel);
+    g_addentry_orig(self, EDX_ARG str, color, marg, key, sel);
 }
 
 static void install(void)
@@ -631,6 +658,7 @@ static void install(void)
     hook("_ZN8iosystem10TextScreenERK8festring2v2ibbPFvP6bitmapbE", (void *)hk_textscreen, (void **)&g_ts_orig);
     hook("_ZN11specialkeys12ConsumeEventENS_7SKEventER8festring", (void *)hk_consume, (void **)&g_consume_orig);
     hook("_ZN6felist8AddEntryERK8festringijjb", (void *)hk_addentry, (void **)&g_addentry_orig);
+    hook("_ZN8iosystem14StringQuestionER8festringRKS0_2v2immbbPFbiS1_E", (void *)hk_sq, (void **)&g_sq_orig);
 #ifdef IVJP_TEST
     testio_init();
 #endif

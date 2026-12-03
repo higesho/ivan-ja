@@ -81,10 +81,14 @@ def shot(path):
     from PIL import Image
     im = Image.open(bmp); im.load(); im.save(p); os.remove(bmp)
     print(p)
-def start(dll='test'):
+# 公式配布版（attnam.com、32 ビット）: start32 で L:/Games/IVAN-v060-win を run32 から動かす
+GAME32 = os.environ.get('IVJP_GAME32', r'L:/Games/IVAN-v060-win')
+RUN32 = os.path.join(JP, 'run32')
+def start(dll='test', game=None, run=None):
+    game = game or GAME; run = run or RUN
     src = os.path.join(JP, 'build', dll, 'winmm.dll')
-    shutil.copy(src, os.path.join(GAME, 'winmm.dll'))
-    subprocess.Popen([os.path.join(GAME, 'IVAN.exe')], cwd=RUN)
+    shutil.copy(src, os.path.join(game, 'winmm.dll'))
+    subprocess.Popen([os.path.join(game, 'IVAN.exe')], cwd=run)
     for i in range(60):
         time.sleep(0.5)
         if wshot.find(TITLE): break
@@ -101,6 +105,7 @@ if __name__ == '__main__':
     while a:
         c = a.pop(0)
         if c == 'start': start()
+        elif c == 'start32': start('test32', GAME32, RUN32)
         elif c == 'stop': stop()
         elif c == 'shot': shot(a.pop(0))
         elif c == 'key': key(a.pop(0))

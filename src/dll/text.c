@@ -193,6 +193,12 @@ static char *tm_build(tm_t *t)
         }
     }
     while (*vp) {
+        /* {=N}: 穴の中身を訳さずにそのまま（一覧の絞り込みの文字列など、打った英字） */
+        if (vp[0] == '{' && vp[1] == '=' && vp[2] >= '0' && vp[2] <= '9' && vp[3] == '}' && vp[2] - '0' < t->ncap) {
+            sb_put(&b, t->cap_s[vp[2] - '0'], t->cap_n[vp[2] - '0']);
+            vp += 4;
+            continue;
+        }
         if (vp[0] == '{' && vp[1] >= '0' && vp[1] <= '9' && vp[2] == '}' && vp[1] - '0' < t->ncap) {
             int idx = vp[1] - '0';
             char *c = np_translate(t->cap_s[idx], t->cap_n[idx], t->depth + 1);

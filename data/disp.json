@@ -3508,6 +3508,7 @@
 " Esc          exit menu": " Esc          メニューを閉じる",
 " Space        next page": " Space        次のページ",
 "Tweraif": "トゥエライフ",
+"Type this list filter:": "一覧の絞り込み（英語名で入力）:",
 "Start Game": "ゲーム開始",
 "Continue Game": "続きから",
 "Configuration": "設定",

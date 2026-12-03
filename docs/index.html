@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IVAN（イワン）日本語化パッチ</title>
-<meta name="description" content="Steam 版 IVAN (Iter Vehemens ad Necem) を日本語で遊べるようにする、非公式のファンメイド日本語化パッチ。">
+<meta name="description" content="IVAN (Iter Vehemens ad Necem)（Steam 版・公式配布版）を日本語で遊べるようにする、非公式のファンメイド日本語化パッチ。">
 <meta property="og:type" content="website">
 <meta property="og:title" content="IVAN（イワン）日本語化パッチ">
-<meta property="og:description" content="Steam 版 IVAN (Iter Vehemens ad Necem) を日本語で遊べるようにする、非公式のファンメイド日本語化パッチ。">
+<meta property="og:description" content="IVAN (Iter Vehemens ad Necem)（Steam 版・公式配布版）を日本語で遊べるようにする、非公式のファンメイド日本語化パッチ。">
 <meta property="og:url" content="https://higesho.github.io/ivan-ja/">
 <meta property="og:image" content="https://higesho.github.io/ivan-ja/img/village.png">
 <link rel="stylesheet" href="style.css">
@@ -20,7 +20,7 @@
 <section class="hero">
 <p class="sub">Iter Vehemens ad Necem</p>
 <h1>IVAN（イワン）日本語化パッチ</h1>
-<p class="tag">Steam 版の「IVAN (Iter Vehemens ad Necem)」を日本語で遊べるようにする、非公式のファンメイド日本語化パッチです。
+<p class="tag">「IVAN (Iter Vehemens ad Necem)」を日本語で遊べるようにする、非公式のファンメイド日本語化パッチです。Steam 版と、公式サイト（<a href="https://attnam.com/projects">attnam.com</a>）で配布している Windows 版の両方に対応しています。
 メニューと設定の画面、物語の文章、メッセージ、戦闘、怪物・品物・材質の名前、品物の説明、住人たちの台詞、学者の科学談義、キーの一覧やヘルプまで、ゲームの中の文章を日本語にしています。
 ゲームのフォルダにファイルをひとつ置くだけで日本語になり、消せば英語に戻ります。</p>
 <p><a class="dl" href="https://github.com/higesho/ivan-ja/releases/latest">ダウンロード（GitHub）</a></p>
@@ -47,10 +47,18 @@
 
 <div class="text">
 <h2>入れ方</h2>
+<p><code>IVAN_JP.zip</code> の中には、版ごとに <code>winmm.dll</code> が入っています。遊ぶ版のフォルダのものを使ってください。</p>
+<h3>Steam 版</h3>
 <ol>
-<li>ダウンロードした <code>IVAN_JP.zip</code> の中の <code>winmm.dll</code> を、ゲームのフォルダ（<code>IVAN.exe</code> があるフォルダ）に置きます。Steam のライブラリでゲームを右クリックし、「管理」→「ローカルファイルを閲覧」で開くフォルダです。</li>
+<li>zip の「<code>Steam版</code>」フォルダの <code>winmm.dll</code> を、ゲームのフォルダ（<code>IVAN.exe</code> があるフォルダ）に置きます。Steam のライブラリでゲームを右クリックし、「管理」→「ローカルファイルを閲覧」で開くフォルダです。</li>
 <li>いつもどおり Steam から起動します。</li>
 </ol>
+<h3>公式配布版（attnam.com）</h3>
+<ol>
+<li>zip の「<code>公式配布版</code>」フォルダの <code>winmm.dll</code> を、ゲームを展開したフォルダ（<code>ivan.exe</code> があるフォルダ）に置きます。対応しているのは <a href="https://attnam.com/projects">attnam.com</a> で配布している Windows 版 <code>IVAN-v060-win</code>（32 ビット）です。</li>
+<li>いつもどおり <code>ivan.exe</code> で起動します。</li>
+</ol>
+<p>版を取り違えると、ゲームが起動しないか英語のまま動きます。そのときはもう一方の <code>winmm.dll</code> に入れ替えてください。</p>
 <p>ゲームのファイルは書き換えません。</p>
 
 <h2>外し方</h2>
@@ -98,11 +106,12 @@
 <li>願いの巻物などで品物の名前を入力するところや、ゲームが英語の文字列で判定するところは英語のままです。入力のときに困らないよう、品物や怪物の一覧では日本語の名前のあとに（）で英語名を添えています（例: 願いの巻物5個（scrolls of wishing））。英語名で入力する質問には「（英語名で入力）」と書いてあります。</li>
 <li>自動で付く主人公の名前、タイトルのロゴなど絵として描かれた文字は英語のままです。</li>
 <li>文章は表示するときに訳しています。訳の表にない組み合わせの文は、一部または全部が英語のまま出ることがあります。</li>
-<li>確認した版は Steam 版（IVAN 0.60）です。版が違って合わないときは、何もせずに英語のまま動きます。</li>
+<li>確認した版は Steam 版（IVAN 0.60）と公式配布版（IVAN-v060-win）です。版が違って合わないときは、何もせずに英語のまま動きます。</li>
 </ul>
 
 <h2>更新履歴</h2>
 <ul>
+<li>v1.3（2026-12-03）… 公式サイト（attnam.com）で配布している Windows 版（32 ビット）に対応しました。英字を打つ欄で、打った文字が日本語に訳されて表示されていたのを直しました。一覧の絞り込み（Ctrl+F）の質問と見出しを日本語にしました。</li>
 <li>v1.2（2026-12-03）… 品物・怪物の一覧に（）付きで英語名を添え、英語名で入力する質問にその旨を書き添えました。願いの確認の文が崩れていたのを直しました。</li>
 <li>v1.1（2026-12-03）… ゲームパッド（XInput）で遊べるようにしました。</li>
 <li>v1.0（2026-12-03）… 最初の公開。</li>

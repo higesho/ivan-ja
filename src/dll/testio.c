@@ -114,8 +114,8 @@ static void dump_bmp(const char *path)
     FILE *f;
     BITMAPFILEHEADER fh; BITMAPINFOHEADER ih;
     if (!bmp) return;
-    sx = ((int *)bmp)[0]; sy = ((int *)bmp)[1];
-    img = *(uint16_t ***)(bmp + 16);
+    sx = ((bitmap_head_t *)bmp)->SizeX; sy = ((bitmap_head_t *)bmp)->SizeY;
+    img = ((bitmap_head_t *)bmp)->Image;
     f = fopen(path, "wb");
     if (!f) return;
     memset(&fh, 0, sizeof fh); memset(&ih, 0, sizeof ih);

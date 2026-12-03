@@ -9,7 +9,28 @@ void dbg(const char *fmt, ...);
 #define dbg(...) ((void)0)
 #endif
 
-/* festring（IVAN のゲームの文字列）の中身。16 バイト */
+/* ゲームのメンバー関数（this のある関数）の呼び方。
+ * x64 はふつうの呼び方。32 ビット版（公式配布版）の MinGW は thiscall（this は ECX、残りはスタック、呼ばれた側が片付ける）。
+ * MSVC はふつうの関数に thiscall を書けないので、fastcall（ECX, EDX, 残りはスタック）で EDX を使わない引数として置く。
+ *   宣言: ret THISCALL f(void *self, THIS_EDX ...)   呼ぶ: f(self, EDX_ARG ...) */
+#ifdef _M_IX86
+#define THISCALL __fastcall
+#define THIS_EDX void *edx_,
+#define EDX_ARG NULL,
+#else
+#define THISCALL
+#define THIS_EDX
+#define EDX_ARG
+#endif
+
+/* bitmap（IVAN の絵）の頭: v2 Size, ulong XSizeTimesYSize, packcol16** Image（x64 では 16 バイト目、x86 では 12 バイト目） */
+typedef struct {
+    int SizeX, SizeY;
+    uint32_t XSizeTimesYSize;
+    uint16_t **Image;
+} bitmap_head_t;
+
+/* festring（IVAN のゲームの文字列）の中身。x64 は 16 バイト、x86 は 12 バイト */
 typedef struct {
     char *Data;
     uint32_t Size;

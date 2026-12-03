@@ -2,6 +2,7 @@
  * IVAN.exe（MinGW でビルド）は COFF のシンボル表を持っている。
  * 起動時にファイルから読んで、関数の名前（C++ の mangled name）から場所を引く。
  * 版が変わっても、名前が同じなら同じフックが使える。
+ * 公式配布版（attnam.com、32 ビット）も同じ名前で引ける（頭の _ を外して並べる）。
  */
 #include <windows.h>
 #include <stdint.h>
@@ -62,6 +63,10 @@ int sym_load(void)
                 memcpy(t, s, 8); t[8] = 0; name = t;
                 (void)shortname;
             }
+#ifdef _M_IX86
+            /* 32 ビット版の MinGW は名前の頭に _ を付ける（_ZN… → __ZN…）。x64 と同じ名前で引けるよう外す */
+            if (name[0] == '_') name++;
+#endif
             g_syms[g_nsyms].name = name;
             g_syms[g_nsyms].rva = secva[sec - 1] + *(uint32_t *)(s + 8);
             g_nsyms++;
